@@ -1955,7 +1955,12 @@ class PackageService(Service):
         dependencies = self._parse_dependencies(manifest.get("dependencies"))
         namespace = optional_manifest_str(manifest, "namespace", 64)
         item_type = optional_manifest_str(manifest, "type", 16)
-        if item_type is not None and item_type not in ITEM_TYPES:
+        if item_type in ("native-extension", "native-plugin"):
+            # Native extensions are plugin packages in Marketplace listings.
+            # Keep the native runtime/type in the stored version manifest, but
+            # use the supported plugin category for the package row.
+            item_type = "plugin"
+        elif item_type is not None and item_type not in ITEM_TYPES:
             raise invalid_request("Unknown package type.")
         tags = (
             validate_tags(manifest.get("tags"), self.config.max_listing_tags)

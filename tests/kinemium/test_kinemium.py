@@ -391,6 +391,57 @@ class KinemiumTestCase(HomeserverTestCase):
         if approve:
             self.review_package()
 
+    def test_native_extension_manifest_type_is_stored_as_plugin(self) -> None:
+        extension_manifest = {
+            "schemaVersion": 1,
+            "id": "alice.native-extension",
+            "name": "Native Extension",
+            "version": "1.0.0",
+            "type": "native-plugin",
+            "libraries": {
+                "windows": "native/plugin.dll",
+                "macos": "native/plugin.dylib",
+                "linux": "native/plugin.so",
+            },
+        }
+        archive = make_zip(
+            {
+                "extension.json": json.dumps(extension_manifest).encode(),
+                "native/plugin.dll": b"windows-native-library",
+                "native/plugin.dylib": b"macos-native-library",
+                "native/plugin.so": b"linux-native-library",
+            }
+        )
+        manifest = {
+            "name": "native-extension",
+            "version": "1.0.0",
+            "description": "Native plugin package",
+            "type": "native-extension",
+            "itemType": "native-extension",
+            "runtime": "native",
+            "native": True,
+            "tags": ["native", "native-extension"],
+        }
+        body, content_type = multipart(
+            {"manifest": json.dumps(manifest)},
+            "native-extension.zip",
+            archive,
+        )
+        channel = self.request(
+            "POST",
+            "/_kinemium/v1/packages",
+            body,
+            content_type=content_type,
+        )
+        self.assertEqual(channel.code, 201, channel.json_body)
+        package = channel.json_body["package"]
+        version = channel.json_body["version"]
+        self.assertEqual(package["itemType"], "plugin")
+        self.assertEqual(package["tags"], ["native", "native-extension"])
+        self.assertEqual(version["manifest"]["type"], "native-extension")
+        self.assertEqual(version["manifest"]["runtime"], "native")
+        self.assertTrue(version["manifest"]["native"])
+
     def publish_version(self, version: str) -> Any:
         archive = make_zip({"src/main.luau": b"return 2\n"})
         manifest = {
